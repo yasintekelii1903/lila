@@ -123,6 +123,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .pane>div{background:var(--card);border-radius:24px;padding:24px;text-align:center;width:min(90%,320px)}
 .pane h2{margin:0 0 6px;font-size:32px;line-height:1.05}
 .pane p{margin:0 0 16px}
+.mola>div{display:grid;gap:10px}.mola h2{margin-bottom:8px}.mola .btn{height:54px;font-size:18px}.mola .ik{background:#5a3a20}
+.oh .ds{width:48px;padding:0;display:grid;place-items:center;flex:none}.oh .ds+*{margin-left:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -136,7 +138,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
         <input id="name" value="Lila" maxlength="14" aria-label="Zürafanın adı">
         <div id="lvl"></div>
       </div>
-      <button class="hb" id="mus" aria-label="Müzik"></button>
+      <button class="hb" id="dur" aria-label="Oyunu durdur"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/></svg></button>
       <button class="hb" id="mkt" aria-label="Market"></button>
       <div class="coins"><span class="coin"></span><span id="cn">0</span></div>
     </div>
@@ -213,6 +215,28 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
   <nav id="nav"></nav>
 </div>
 
+<script>
+// Oyundan çıkış: uygulamada oyunu kapatıp ana ekrana döner, tarayıcıda pencereyi kapatır; kapanmazsa veda ekranı çıkar
+window.__cikis=function(kayip,once){
+ var t=window.__t||function(s){return s},app=!!window.AndroidCikis,O=window.Ortak;
+ function cik(){
+  if(once)once();
+  if(app)try{return AndroidCikis.cik()}catch(e){}
+  try{window.close()}catch(e){}
+  setTimeout(function(){
+   if(document.getElementById('veda'))return;
+   var d=document.createElement('div'),tek=window.__app||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone;
+   d.id='veda';d.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;background:#3a2412;color:#fff;font-family:"Baloo 2",system-ui,sans-serif;pointer-events:auto';
+   var h=document.createElement('b'),p=document.createElement('span'),b=document.createElement('button');
+   h.textContent=t('Görüşmek üzere!');h.style.cssText='font-size:32px;line-height:1.1';
+   p.textContent=tek?t('Kapatmak için ekranı alttan yukarı kaydır.'):t('Bu sekmeyi kapatabilirsin.');p.style.cssText='font-size:17px;line-height:1.4;max-width:300px';
+   b.textContent=t('Oyuna geri dön');b.style.cssText='margin-top:10px;min-height:54px;padding:0 26px;border:0;border-radius:14px;font:700 18px "Baloo 2",system-ui,sans-serif;background:#e8672e;color:#fff;cursor:pointer';
+   b.onclick=function(e){e.stopPropagation();d.remove()};d.append(h,p,b);document.body.appendChild(d);
+  },350);
+ }
+ if(kayip&&(!app||once)&&O&&O.sor)O.sor(t('Oyundan çıkılsın mı?'),kayip,t('Evet, çık'),t('Vazgeç'),1).then(function(e){if(e)cik()});else cik();
+};
+</script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -312,7 +336,7 @@ let step=0,mt;
 function musicLoop(){
   clearTimeout(mt);
   const mode=$('#mg')?'game':(S.dark&&S.room==='bed')?'night':'day',T=tunes[mode];
-  if(S.music&&AC&&AC.state==='running'){
+  if(S.music&&!mola&&AC&&AC.state==='running'){
     const m=T.mel[step%T.mel.length];if(m!=null)tone(N(m),T.ms/1000*1.6,T.w,mode==='game'?.05:.12,0,null,musG);
     if(step%4===0)tone(N(T.bass[(step/4)%T.bass.length]),T.ms/1000*3.5,'sine',.16,0,null,musG);
   }
@@ -326,7 +350,6 @@ function drawStats(){
   $('#cn').textContent=S.coins;
   $('#lvl').innerHTML=`<span>${stage().n} · Seviye ${S.lv}</span><div class="bar"><i style="width:${Math.min(100,S.xp/need()*100)}%;background:#ff6b4a"></i></div>`;
   $('#mkt').innerHTML=ic.bag+(S.gift!==today()?'<span class="dot"></span>':'');
-  $('#mus').innerHTML=ic.note;$('#mus').classList.toggle('off',!S.music);
 }
 /* ---------- yüz ve emotlar ---------- */
 const NS='http://www.w3.org/2000/svg';
@@ -587,7 +610,22 @@ function bubble(e){
   const r=5+Math.random()*9;bs.insertAdjacentHTML('beforeend',`<g class="bub" style="transform-origin:${q.x}px ${q.y}px"><circle cx="${q.x}" cy="${q.y}" r="${r}" fill="#fff" fill-opacity=".75" stroke="#9fdfe6"/><circle cx="${q.x-r/3}" cy="${q.y-r/3}" r="${r/4}" fill="#fff"/></g>`);
 }
 $('#name').addEventListener('input',e=>{S.name=e.target.value;save()});
-$('#mus').onclick=()=>{S.music=!S.music;ac();drawStats();save()};
+/* ---------- durdurma ---------- */
+let mola=false;
+function molaAc(o={}){
+  if(mola||busy)return;mola=true;sfx.click();
+  const p=document.createElement('div');p.className='pane mola';p.style.zIndex=30;
+  const b=(id,n,k='')=>`<button class="btn ${k}" id="${id}">${n}</button>`;
+  p.innerHTML=`<div><h2>Oyun durdu</h2>${b('mGo','Devam et')}${o.yeni?b('mYeni','Baştan başla','ik'):''}${b('mMuz','','ik')}${o.bitir?b('mOda','Odaya dön','ik'):''}${b('mCik','Oyundan çık','ik')}</div>`;
+  $('#app').append(p);const q=s=>p.querySelector(s),kapat=()=>{mola=false;p.remove()};
+  const muz=()=>q('#mMuz').textContent='Müzik: '+(S.music?'Açık':'Kapalı');muz();
+  q('#mGo').onclick=()=>{sfx.click();kapat();if(o.devam)o.devam()};
+  q('#mMuz').onclick=()=>{S.music=!S.music;ac();muz();save()};
+  if(o.yeni)q('#mYeni').onclick=()=>{sfx.click();kapat();o.yeni()};
+  if(o.bitir)q('#mOda').onclick=()=>{sfx.click();kapat();o.bitir()};
+  q('#mCik').onclick=()=>{save();window.__cikis()};
+}
+$('#dur').onclick=()=>molaAc();
 
 /* ---------- market ---------- */
 $('#mkt').onclick=()=>{sfx.click();openShop()};
@@ -693,11 +731,14 @@ function playGame(key){
   if(S.energy<12){say('Oynamak için çok yorgunum, biraz uyuyayım');setFace('closed','sad');setTimeout(clearFace,900);return}
   const G=games[key];sfx.click();
   const w=document.createElement('div');w.id='mg';w.className='ov';w.style.background=G.bg;
-  w.innerHTML=`<div class="oh"><b>${G.n}</b><span id="hud"></span><button class="btn" id="qx">Çık</button></div><div class="cvw" id="cvw"></div>`;
+  w.innerHTML=`<div class="oh"><b>${G.n}</b><span id="hud"></span><button class="btn ds" id="qx" aria-label="Oyunu durdur"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/></svg></button></div><div class="cvw" id="cvw"></div>`;
   $('#app').append(w);
   let run=false,raf=0;const g={score:0,t:0};
   const close=()=>{run=false;cancelAnimationFrame(raf);w.remove();clearFace();say('Çok eğlenceliydi!')};
-  $('#qx').onclick=()=>{sfx.click();if(run||G.dom&&g.live){g.over()}else close()};
+  const oynuyor=()=>run||G.dom&&g.live;
+  const durdur=()=>{if(mola||w.querySelector('.pane:not(.mola)')&&!oynuyor())return close();const c=run;run=false;cancelAnimationFrame(raf);molaAc({devam:()=>{if(c&&g.surdur)g.surdur()},yeni:()=>{g.live=false;w.remove();playGame(key)},bitir:()=>{if(c||G.dom&&g.live)g.over();else close()}})};
+  $('#qx').onclick=durdur;
+  const gizli=()=>{if(!w.isConnected)return document.removeEventListener('visibilitychange',gizli);if(document.hidden&&run&&!mola)durdur()};document.addEventListener('visibilitychange',gizli);
   function finish(){
     run=false;g.live=false;cancelAnimationFrame(raf);const coins=G.coin(g.score);S.best=S.best||{};const best=Math.max(S.best[key]||0,g.score);const rec=g.score>(S.best[key]||0)&&g.score>0;S.best[key]=best;
     S.coins+=coins;S.fun=cl(S.fun+Math.min(30,8+g.score));S.energy=cl(S.energy-8);S.food=cl(S.food-3);xp(Math.min(15,3+Math.floor(g.score/2)));save();drawStats();sfx.up();
@@ -719,6 +760,7 @@ function playGame(key){
       if(g.flash>0){g.flash-=dt;c.fillStyle=`rgba(232,64,47,${g.flash})`;c.fillRect(0,0,g.W,g.H)}
       $('#hud').textContent=G.hud(g);raf=requestAnimationFrame(loop)};
     raf=requestAnimationFrame(loop);
+    g.surdur=()=>{last=performance.now();run=true;raf=requestAnimationFrame(loop)};
   }
 }
 function memory(g,box){
@@ -746,6 +788,7 @@ async function doPoop(){
   $('#blush').setAttribute('opacity','.55');busy=false;clearFace();
 }
 function tick(){
+  if(mola)return;
   tk++;const sl=sleeping(),m=S.sick?1.8:1;
   S.food=cl(S.food-rate.food*m);S.clean=cl(S.clean-rate.clean*m-S.poops.length*.02);S.fun=cl(S.fun-rate.fun*m);
   S.energy=sl?cl(S.energy+.5):cl(S.energy-rate.energy*m);
